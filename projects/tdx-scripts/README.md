@@ -31,7 +31,7 @@
 - HTML element attribute updates - e.g. disabled
 <img width="818" height="185" alt="2026-08-12-11_Work_Management__Service_Request_Detail_-_24348600_4WPyGZ9ai3" src="https://github.com/user-attachments/assets/d47c04e6-fce0-4e20-b562-283e13fa436f" />
 
-`services-status.html` demonstrates integrating our own outage notices via an iPaaS report with vendor statuses pulled from their status pages
+`services-status.html` demonstrates integrating our own outage notices via an iPaaS report with vendor statuses pulled from their status pages. A service's Vendor Status URL can be a Statuspage.io base URL or a full Statuspage.io-shaped feed URL, such as the `ipaas/ms-service-health` flow for Microsoft 365 (add `#service=<Graph service name>` to filter).
 
 `integration-status.html` is something similar for key integrations but purely polling vendor status pages
 

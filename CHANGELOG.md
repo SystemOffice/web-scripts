@@ -1,3 +1,5 @@
+- 2026-12-01 — tdx-scripts v0.4.2
+  - feat(tdx-scripts-wip): Microsoft 365 service health via iPaaS feed
 - 2026-11-18 — tdx-scripts v0.4.2
   - feat(tdx-scripts-wip): add Standard Maintenance button to services status header
   - Add more info on index.html
