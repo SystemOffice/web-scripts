@@ -124,43 +124,127 @@ function noticeAffectsService(notice, serviceName) {
 
 /**
  * serviceVendorStatusUrl(service)
- * Reads the service catalog's "Vendor Status URL" column (157626): the base
- * URL of a vendor-hosted Statuspage.io page, or '' when the service has none.
+ * Reads the service catalog's "Vendor Status URL" column (157626), or ''
+ * when the service has none. The value is either:
+ *  - the base URL of a vendor-hosted Statuspage.io page
+ *    (e.g. https://status.instructure.com), or
+ *  - a full feed URL that already returns Statuspage.io-shaped JSON, such as
+ *    the ms-service-health iPaaS flow. A full feed URL may end with
+ *    `#service=<name>` (or a comma-separated list of names) to show only
+ *    those services' incidents (see parseVendorStatusUrl).
  */
 function serviceVendorStatusUrl(service) {
     return (service['157626'] || '').trim().replace(/\/+$/, '');
 }
 
 /**
- * vendorIncidentsCache
- * Memoizes in-flight/completed vendor incident fetches by URL so the day
- * cells and the expanded detail panel share a single request per service.
+ * parseVendorStatusUrl(url)
+ * Splits a Vendor Status URL into what the page needs:
+ *  - fetchUrl: the JSON feed to request. Base Statuspage.io URLs get
+ *    `/api/v2/incidents.json` appended; full feed URLs (an iPaaS
+ *    `/startdirect/` endpoint or anything ending in `.json`) are used as-is.
+ *  - pageUrl: the human status page to link to, or null for a full feed
+ *    URL (the feed's own `page.url` is used instead, once loaded).
+ *  - serviceFilter: the `#service=` names as an array (comma-separated in
+ *    the URL), or [] for all incidents. The fragment is never sent to the
+ *    server, so every service pointing at the same feed shares one request.
  */
-const vendorIncidentsCache = new Map();
+function parseVendorStatusUrl(url) {
+    const hashAt = url.indexOf('#');
+    const base = (hashAt === -1 ? url : url.slice(0, hashAt)).replace(/\/+$/, '');
+    const fragment = hashAt === -1 ? '' : url.slice(hashAt + 1);
+    const match = /(?:^|&)service=([^&]*)/.exec(fragment);
+    let filterText = '';
+    if (match) {
+        try {
+            filterText = decodeURIComponent(match[1].replace(/\+/g, ' '));
+        } catch (e) {
+            filterText = match[1];
+        }
+    }
+    const serviceFilter = filterText.split(',').map((name) => name.trim()).filter(Boolean);
+    const direct = /\/startdirect\//i.test(base) || /\.json(\?|$)/i.test(base);
+    return {
+        fetchUrl: direct ? base : `${base}/api/v2/incidents.json`,
+        pageUrl: direct ? null : base,
+        serviceFilter,
+    };
+}
 
 /**
- * getVendorIncidents(url)
- * Fetches (and caches) a vendor's public Statuspage.io incident feed
- * (`{url}/api/v2/incidents.json`), returning its incidents array. Rejects
- * on a failed request or on a response that isn't a valid Statuspage.io
- * incidents feed (missing/non-array `incidents`), so callers can't mistake
+ * safeHttpUrl(value)
+ * Returns value when it is an absolute http(s) URL, otherwise null, so a
+ * feed-supplied link can't become a javascript: URL.
+ */
+function safeHttpUrl(value) {
+    return typeof value === 'string' && /^https?:\/\//i.test(value) ? value : null;
+}
+
+/**
+ * vendorFeedCache
+ * Memoizes in-flight/completed vendor feed fetches by feed URL so the day
+ * cells, the expanded detail panel, and every service sharing a feed reuse
+ * a single request. Cleared on each refresh so data doesn't go stale.
+ */
+const vendorFeedCache = new Map();
+
+/**
+ * fetchVendorFeed(fetchUrl)
+ * Fetches (and caches) a Statuspage.io-shaped incidents feed, returning
+ * { incidents, pageUrl }. Accepts the body as JSON or as a JSON string
+ * (iPaaS flows can return either). Rejects on a failed request or on a
+ * response without an `incidents` array, so callers can't mistake
  * "invalid data" for "zero incidents".
  */
-function getVendorIncidents(url) {
-    if (!vendorIncidentsCache.has(url)) {
-        vendorIncidentsCache.set(url, fetch(`${url}/api/v2/incidents.json`)
+function fetchVendorFeed(fetchUrl) {
+    if (!vendorFeedCache.has(fetchUrl)) {
+        vendorFeedCache.set(fetchUrl, fetch(fetchUrl)
             .then((res) => {
                 if (!res.ok) throw new Error(`Vendor status request failed (${res.status})`);
                 return res.json();
             })
-            .then((data) => {
+            .then((json) => {
+                const data = typeof json === 'string' ? JSON.parse(json) : json;
                 if (!data || !Array.isArray(data.incidents)) {
                     throw new Error('Vendor status response is not a valid Statuspage.io incidents feed');
                 }
-                return data.incidents;
+                return { incidents: data.incidents, pageUrl: safeHttpUrl(data.page && data.page.url) };
             }));
     }
-    return vendorIncidentsCache.get(url);
+    return vendorFeedCache.get(fetchUrl);
+}
+
+/**
+ * incidentMatchesService(incident, serviceFilter)
+ * True when no filter is set, or when one of the incident's Statuspage.io
+ * `components` has one of the filter's names (case-insensitive).
+ */
+function incidentMatchesService(incident, serviceFilter) {
+    if (!serviceFilter || !serviceFilter.length) return true;
+    const wanted = serviceFilter.map((name) => name.toLowerCase());
+    return (incident.components || []).some((c) => wanted.includes(String(c && c.name).toLowerCase()));
+}
+
+/**
+ * getVendorFeed(url)
+ * Loads the feed behind a Vendor Status URL and applies its `#service=`
+ * filter. Returns { incidents, pageUrl }, where pageUrl prefers the URL
+ * itself (Statuspage.io base URLs) over the feed's `page.url`.
+ */
+function getVendorFeed(url) {
+    const parsed = parseVendorStatusUrl(url);
+    return fetchVendorFeed(parsed.fetchUrl).then((feed) => ({
+        incidents: feed.incidents.filter((i) => incidentMatchesService(i, parsed.serviceFilter)),
+        pageUrl: parsed.pageUrl || feed.pageUrl,
+    }));
+}
+
+/**
+ * getVendorIncidents(url)
+ * Convenience wrapper around getVendorFeed() returning just the incidents.
+ */
+function getVendorIncidents(url) {
+    return getVendorFeed(url).then((feed) => feed.incidents);
 }
 
 /**
@@ -323,16 +407,25 @@ function buildVendorStatusSection(service) {
     body.textContent = 'Loading vendor status…';
     wrap.appendChild(body);
 
+    // Base Statuspage.io URLs link straight away; full feed URLs get their
+    // link from the feed's page.url once it loads (and none if it has none).
+    const { pageUrl } = parseVendorStatusUrl(url);
     const link = document.createElement('a');
     link.className = 'sts-vendor-status-link';
-    link.href = url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.textContent = 'View full vendor status page →';
-    wrap.appendChild(link);
+    if (pageUrl) {
+        link.href = pageUrl;
+        wrap.appendChild(link);
+    }
 
-    getVendorIncidents(url)
-        .then((incidents) => {
+    getVendorFeed(url)
+        .then(({ incidents, pageUrl: feedPageUrl }) => {
+            if (!pageUrl && feedPageUrl) {
+                link.href = feedPageUrl;
+                wrap.appendChild(link);
+            }
             body.innerHTML = '';
             if (incidents.length === 0) {
                 body.textContent = 'No incidents reported.';
@@ -343,6 +436,7 @@ function buildVendorStatusSection(service) {
         .catch((err) => {
             console.warn('Unable to load vendor status for', service.Name, url, err);
             body.remove();
+            if (!pageUrl) wrap.remove();
         });
 
     return wrap;
@@ -965,6 +1059,9 @@ async function refreshStatus() {
     if (metaEl) {
         metaEl.textContent = `Refreshing... (last full refresh ${new Date().toLocaleTimeString()})`;
     }
+    // Re-fetch vendor feeds on every refresh instead of reusing the first
+    // load's results (or a cached failure) for the life of the tab.
+    vendorFeedCache.clear();
 
     try {
         const [services, notices] = await Promise.all([

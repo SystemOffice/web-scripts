@@ -1,3 +1,13 @@
+- 2026-12-01 — tdx-scripts v0.4.2
+  - feat(tdx-scripts-wip): drop stale open Microsoft issues after 14 days
+  - feat(tdx-scripts-wip): Microsoft incidents red, advisories blue
+  - feat(tdx-scripts-wip): Microsoft incidents show as disruptions (red)
+  - feat(tdx-scripts-wip): ms-service-health shows Microsoft incidents only
+  - feat(tdx-scripts-wip): Microsoft issues as service notices, drop admin-only issues
+  - feat(tdx-scripts-wip): comma-separated #service filters; document native ms-service-health flow
+  - feat(tdx-scripts-wip): Microsoft 365 service health via iPaaS feed
+  - docs(tdx-scripts-wip): ms-service-health read-through cache
+  - docs(tdx-scripts-wip): ms-service-health production deployment details
 - 2026-11-18 — tdx-scripts v0.4.2
   - feat(tdx-scripts-wip): add Standard Maintenance button to services status header
   - Add more info on index.html
