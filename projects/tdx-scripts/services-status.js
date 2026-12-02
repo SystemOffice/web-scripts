@@ -23,6 +23,9 @@ const DISRUPTIVE_OUTAGE_TYPES = new Set(['Service Degradation', 'Unscheduled Out
 /** Number of days shown in a service's uptime history bar. */
 const UPTIME_BAR_DAYS = 90;
 const REFRESH_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
+// A vendor status feed that hasn't answered by then is treated as unavailable,
+// so one slow third-party status page can't hold up the rest of the page.
+const VENDOR_FETCH_TIMEOUT_MS = 10 * 1000; // 10 seconds
 
 /** KB article listing the recurring standard maintenance windows. */
 const STANDARD_MAINTENANCE_URL = 'https://help.vccs.edu/TDClient/1981/Portal/KB/Article/138154/Standard-Maintenance-Windows';
@@ -198,7 +201,9 @@ const vendorFeedCache = new Map();
  */
 function fetchVendorFeed(fetchUrl) {
     if (!vendorFeedCache.has(fetchUrl)) {
-        vendorFeedCache.set(fetchUrl, fetch(fetchUrl)
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), VENDOR_FETCH_TIMEOUT_MS) : null;
+        vendorFeedCache.set(fetchUrl, fetch(fetchUrl, controller ? { signal: controller.signal } : undefined)
             .then((res) => {
                 if (!res.ok) throw new Error(`Vendor status request failed (${res.status})`);
                 return res.json();
@@ -209,7 +214,8 @@ function fetchVendorFeed(fetchUrl) {
                     throw new Error('Vendor status response is not a valid Statuspage.io incidents feed');
                 }
                 return { incidents: data.incidents, pageUrl: safeHttpUrl(data.page && data.page.url) };
-            }));
+            })
+            .finally(() => clearTimeout(timer)));
     }
     return vendorFeedCache.get(fetchUrl);
 }
@@ -350,26 +356,18 @@ function buildActiveVendorNoticeCard(service, incident) {
 /**
  * enhanceActiveNoticesWithVendorStatus(noticesSection, services)
  * Asynchronously gathers each vendor-linked service's active incidents
- * (via the shared getVendorIncidents() cache) and, if any are found, adds
- * them to the already-rendered Active Notices section — replacing the
- * "all clear" state if that's what was shown initially.
+ * (via the shared getVendorIncidents() cache) and adds them to the
+ * already-rendered Active Notices section as each vendor answers, replacing
+ * the "all clear" state the first time one is found. Vendors are not waited
+ * on as a group, so a slow status page only delays its own cards (and
+ * fetchVendorFeed gives up on it after VENDOR_FETCH_TIMEOUT_MS).
  */
 function enhanceActiveNoticesWithVendorStatus(noticesSection, services) {
     const withUrl = services.filter((s) => serviceVendorStatusUrl(s));
     if (withUrl.length === 0) return;
 
-    Promise.all(withUrl.map((service) => {
-        const url = serviceVendorStatusUrl(service);
-        return getVendorIncidents(url)
-            .then((incidents) => incidents.filter(isVendorIncidentActive).map((incident) => ({ service, incident })))
-            .catch((err) => {
-                console.warn('Unable to load vendor status for', service.Name, url, err);
-                return [];
-            });
-    })).then((results) => {
-        const active = results.flat();
+    const addCards = (active) => {
         if (active.length === 0) return;
-
         if (noticesSection.querySelector('.sts-allclear')) {
             noticesSection.innerHTML = '';
             const h2 = document.createElement('h2');
@@ -377,6 +375,15 @@ function enhanceActiveNoticesWithVendorStatus(noticesSection, services) {
             noticesSection.appendChild(h2);
         }
         active.forEach(({ service, incident }) => noticesSection.appendChild(buildActiveVendorNoticeCard(service, incident)));
+    };
+
+    withUrl.forEach((service) => {
+        const url = serviceVendorStatusUrl(service);
+        getVendorIncidents(url)
+            .then((incidents) => addCards(incidents.filter(isVendorIncidentActive).map((incident) => ({ service, incident }))))
+            .catch((err) => {
+                console.warn('Unable to load vendor status for', service.Name, url, err);
+            });
     });
 }
 
@@ -851,6 +858,94 @@ function buildServiceTable(services, notices, days) {
 }
 
 /**
+ * stickyHeadCleanup
+ * Removes the previous render's sticky-header listeners, since every
+ * refresh rebuilds the table.
+ */
+let stickyHeadCleanup = null;
+
+/**
+ * stickyHeadTopOffset()
+ * Where the sticky column headings should sit: just below the TDX portal's
+ * fixed top bar (#divMstrHeader) when it is fixed on screen, otherwise at the
+ * top of the window. Measured each time so it follows the portal's
+ * responsive header heights.
+ */
+function stickyHeadTopOffset() {
+    const portalHeader = document.getElementById('divMstrHeader');
+    if (!portalHeader) return 0;
+    const position = getComputedStyle(portalHeader).position;
+    if (position !== 'fixed' && position !== 'sticky') return 0;
+    return Math.max(0, portalHeader.getBoundingClientRect().bottom);
+}
+
+/**
+ * enableStickyTableHeader(tableWrap)
+ * Keeps the service table's column headings visible while the list is
+ * scrolled. CSS `position: sticky` can't do this here: the TDX module
+ * containers around the page set `overflow`, which ties sticky elements to
+ * them instead of the window. So a fixed copy of the heading row is shown
+ * below the portal's top bar while the real one is scrolled out of view,
+ * with its column widths and horizontal scroll kept in step with the table.
+ * The copy is aria-hidden; screen readers still use the real heading row.
+ */
+function enableStickyTableHeader(tableWrap) {
+    if (stickyHeadCleanup) stickyHeadCleanup();
+    const table = tableWrap.querySelector('table');
+    const thead = table && table.tHead;
+    if (!thead || !thead.rows.length) return;
+
+    const bar = document.createElement('div');
+    bar.className = 'sts-sticky-head';
+    bar.setAttribute('aria-hidden', 'true');
+    const barTable = document.createElement('table');
+    barTable.className = 'sts-table';
+    barTable.appendChild(thead.cloneNode(true));
+    bar.appendChild(barTable);
+    tableWrap.appendChild(bar);
+
+    let frame = 0;
+    const update = () => {
+        frame = 0;
+        if (!tableWrap.isConnected) return;
+        const top = stickyHeadTopOffset();
+        const wrapRect = tableWrap.getBoundingClientRect();
+        const headHeight = thead.offsetHeight;
+        const show = tableWrap.offsetParent !== null
+            && wrapRect.top < top
+            && wrapRect.bottom > top + headHeight;
+        bar.classList.toggle('is-visible', show);
+        if (!show) return;
+
+        bar.style.top = `${top}px`;
+        bar.style.left = `${wrapRect.left + tableWrap.clientLeft}px`;
+        bar.style.width = `${tableWrap.clientWidth}px`;
+        barTable.style.width = `${table.offsetWidth}px`;
+        barTable.style.transform = `translateX(${-tableWrap.scrollLeft}px)`;
+        const source = thead.rows[0].cells;
+        const copy = barTable.tHead.rows[0].cells;
+        for (let i = 0; i < source.length && i < copy.length; i++) {
+            copy[i].style.width = `${source[i].getBoundingClientRect().width}px`;
+        }
+    };
+    const schedule = () => {
+        if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    // Capture-phase scroll catches the window and the table's own horizontal scroll.
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
+    window.addEventListener('resize', schedule);
+    schedule();
+
+    stickyHeadCleanup = () => {
+        document.removeEventListener('scroll', schedule, { capture: true });
+        window.removeEventListener('resize', schedule);
+        if (frame) cancelAnimationFrame(frame);
+        bar.remove();
+    };
+}
+
+/**
  * buildServiceSearch(tableWrap)
  * Renders a text input that filters the given service table's rows by name
  * as the user types. Filtered-out rows are hidden (and force-collapsed if
@@ -977,6 +1072,7 @@ function renderStatusPage(services, notices, options = {}) {
     catSection.appendChild(buildServiceSearch(table));
     catSection.appendChild(table);
     container.appendChild(catSection);
+    enableStickyTableHeader(table);
 }
 
 /**
@@ -985,6 +1081,7 @@ function renderStatusPage(services, notices, options = {}) {
  * report fails to load.
  */
 function renderError(message) {
+    if (stickyHeadCleanup) stickyHeadCleanup();
     const container = getStatusContainer();
     container.innerHTML = `<div class="sts-error">${escapeHtml(message)}</div>`;
 }
