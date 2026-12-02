@@ -1,3 +1,6 @@
+- 2026-12-02 — tdx-scripts v0.4.3
+  - feat(tdx-scripts-wip): keep service table column headings visible while scrolling
+  - fix(tdx-scripts-wip): show vendor notices as each vendor answers
 - 2026-12-01 — tdx-scripts v0.4.2
   - feat(tdx-scripts-wip): drop stale open Microsoft issues after 14 days
   - feat(tdx-scripts-wip): Microsoft incidents red, advisories blue

@@ -335,6 +335,34 @@
   border-top: none;
 }
 
+/* Fixed copy of the column headings, shown by enableStickyTableHeader() just
+   below the TDX portal's top bar while the table is scrolled under it. It
+   reuses the heading styles above; z-index stays below the portal bar (100)
+   so its menus still open over it. */
+#tdx-services-status .sts-sticky-head {
+  display: none;
+  position: fixed;
+  z-index: 90;
+  overflow: hidden;
+  background: var(--color-surface-primary-tint);
+  box-shadow: 0 4px 8px -4px rgba(0, 61, 107, 0.25);
+}
+
+#tdx-services-status .sts-sticky-head.is-visible {
+  display: block;
+}
+
+#tdx-services-status .sts-sticky-head .sts-table {
+  table-layout: fixed;
+  background: transparent;
+}
+
+@media print {
+  #tdx-services-status .sts-sticky-head {
+    display: none !important;
+  }
+}
+
 #tdx-services-status .sts-service-name-cell {
   width: 40%;
   font-weight: 500;
