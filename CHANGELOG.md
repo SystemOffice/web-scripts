@@ -1,3 +1,5 @@
+- 2026-12-03 — tdx-scripts v0.4.4
+  - feat(tdx-scripts-wip): add vendor-status iPaaS flow for non-Statuspage vendor feeds
 - 2026-12-02 — tdx-scripts v0.4.3
   - feat(tdx-scripts-wip): keep service table column headings visible while scrolling
   - fix(tdx-scripts-wip): show vendor notices as each vendor answers
