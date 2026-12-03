@@ -1,0 +1,191 @@
+{
+  "_comment": "Fake vendor responses in each vendor's real shape (checked against the live feeds 2026-12-03), covering every mapping rule. Used by transform.test.js.",
+  "google": [
+    {
+      "id": "GOOGLE_OPEN_OUTAGE",
+      "number": "1",
+      "begin": "2026-12-02T14:00:00+00:00",
+      "created": "2026-12-02T14:20:00+00:00",
+      "end": null,
+      "modified": "2026-12-02T15:00:00+00:00",
+      "external_desc": "**Summary:**\nUsers can't send mail in **Gmail**.\n**Description:**\nWe are investigating.",
+      "updates": [
+        { "created": "2026-12-02T15:00:00+00:00", "when": "2026-12-02T15:00:00+00:00", "text": "**Summary:**\nUsers can't send mail.\n**Description:**\nEngineers are rolling back a change.", "status": "SERVICE_OUTAGE" }
+      ],
+      "most_recent_update": { "created": "2026-12-02T15:00:00+00:00", "when": "2026-12-02T15:00:00+00:00", "text": "**Summary:**\nUsers can't send mail.\n**Description:**\nEngineers are rolling back a change.", "status": "SERVICE_OUTAGE" },
+      "status_impact": "SERVICE_OUTAGE",
+      "severity": "high",
+      "service_key": "gmail",
+      "service_name": "Gmail",
+      "affected_products": [{ "title": "Gmail", "id": "gmail" }],
+      "uri": "incidents/GOOGLE_OPEN_OUTAGE"
+    },
+    {
+      "id": "GOOGLE_RESOLVED_DISRUPTION",
+      "begin": "2026-11-20T10:00:00+00:00",
+      "created": "2026-11-20T10:30:00+00:00",
+      "end": "2026-11-20T12:00:00+00:00",
+      "modified": "2026-11-20T12:10:00+00:00",
+      "external_desc": "**Summary:**\nSome users see slow loading in Google Drive and Google Docs.",
+      "updates": [],
+      "most_recent_update": { "when": "2026-11-20T12:10:00+00:00", "text": "Resolved.", "status": "AVAILABLE" },
+      "status_impact": "SERVICE_DISRUPTION",
+      "severity": "medium",
+      "service_name": "Google Drive",
+      "affected_products": [{ "title": "Google Drive", "id": "drive" }, { "title": "Google Docs", "id": "docs" }],
+      "uri": "incidents/GOOGLE_RESOLVED_DISRUPTION"
+    },
+    {
+      "id": "GOOGLE_INFO",
+      "begin": "2026-11-25T10:00:00+00:00",
+      "end": "2026-11-25T11:00:00+00:00",
+      "modified": "2026-11-25T11:00:00+00:00",
+      "external_desc": "**Summary:**\nInformational notice for Google Calendar.",
+      "most_recent_update": { "when": "2026-11-25T11:00:00+00:00", "text": "Done.", "status": "AVAILABLE" },
+      "status_impact": "SERVICE_INFORMATION",
+      "service_name": "Google Calendar",
+      "affected_products": [{ "title": "Google Calendar", "id": "calendar" }],
+      "uri": "incidents/GOOGLE_INFO"
+    },
+    {
+      "id": "GOOGLE_OLD",
+      "begin": "2026-07-01T10:00:00+00:00",
+      "end": "2026-07-01T11:00:00+00:00",
+      "modified": "2026-07-01T11:00:00+00:00",
+      "external_desc": "**Summary:**\nOld Gmail outage.",
+      "status_impact": "SERVICE_OUTAGE",
+      "service_name": "Gmail",
+      "affected_products": [{ "title": "Gmail", "id": "gmail" }],
+      "uri": "incidents/GOOGLE_OLD"
+    }
+  ],
+  "lastpass": {
+    "page": { "id": "x", "name": "LastPass", "url": "https://status.lastpass.com", "time_zone": "Etc/UTC", "updated_at": "2026-12-03T00:00:00Z" },
+    "incidents": [
+      {
+        "id": "LP_RESOLVED",
+        "name": "Vault sync delays",
+        "status": "resolved",
+        "created_at": "2026-11-28T08:00:00-08:00",
+        "updated_at": "2026-11-28T10:00:00-08:00",
+        "monitoring_at": null,
+        "resolved_at": "2026-11-28T10:00:00-08:00",
+        "impact": "minor",
+        "shortlink": "https://status.lastpass.com/incidents/LP_RESOLVED",
+        "started_at": "2026-11-28T08:00:00-08:00",
+        "page_id": "x",
+        "incident_updates": [{ "body": "This incident has been **resolved**.", "status": "resolved", "created_at": "2026-11-28T10:00:00-08:00", "affected_components": null }]
+      },
+      {
+        "id": "LP_OPEN_MAJOR",
+        "name": "Login failures",
+        "status": "investigating",
+        "created_at": "2026-12-02T09:00:00-08:00",
+        "updated_at": "2026-12-02T09:30:00-08:00",
+        "resolved_at": null,
+        "impact": "major",
+        "shortlink": "javascript:alert(1)",
+        "started_at": "2026-12-02T09:00:00-08:00",
+        "incident_updates": [{ "body": "We are investigating login failures.", "status": "investigating", "created_at": "2026-12-02T09:30:00-08:00" }]
+      },
+      {
+        "id": "LP_RESOLVED_NO_DATE",
+        "name": "Resolved without resolved_at",
+        "status": "resolved",
+        "created_at": "2026-11-29T08:00:00Z",
+        "updated_at": "2026-11-29T09:00:00Z",
+        "resolved_at": null,
+        "impact": "none",
+        "started_at": "2026-11-29T08:00:00Z",
+        "incident_updates": []
+      },
+      {
+        "id": "LP_OLD",
+        "name": "Old incident",
+        "status": "resolved",
+        "created_at": "2026-06-01T08:00:00Z",
+        "resolved_at": "2026-06-01T09:00:00Z",
+        "impact": "minor",
+        "started_at": "2026-06-01T08:00:00Z",
+        "incident_updates": []
+      }
+    ]
+  },
+  "panopto": {
+    "result": {
+      "status_overall": { "updated": "2026-12-02T14:00:00Z", "status": "Partial Service Disruption", "status_code": 400 },
+      "status": [],
+      "incidents": [
+        {
+          "_id": "PAN_NA",
+          "name": "Slow video processing",
+          "datetime_open": "2026-12-02T13:00:00Z",
+          "components_affected": [{ "_id": "c1", "name": "Processing / Encoding" }],
+          "containers_affected": [{ "_id": "r1", "name": "North America (NA)" }],
+          "messages": [
+            { "details": "We are investigating.", "state": 100, "status": 300, "datetime": "2026-12-02T13:00:00Z" },
+            { "details": "Fix identified; uploads may still be slow.", "state": 200, "status": 400, "datetime": "2026-12-02T14:00:00Z" }
+          ]
+        },
+        {
+          "_id": "PAN_EU",
+          "name": "EU playback outage",
+          "datetime_open": "2026-12-02T12:00:00Z",
+          "components_affected": [{ "_id": "c2", "name": "Video playback" }],
+          "containers_affected": [{ "_id": "r2", "name": "Europe (EU)" }],
+          "messages": [{ "details": "Investigating.", "state": 100, "status": 500, "datetime": "2026-12-02T12:00:00Z" }]
+        },
+        {
+          "_id": "PAN_ALL",
+          "name": "Website down everywhere",
+          "datetime_open": "2026-12-02T15:00:00Z",
+          "components_affected": [{ "_id": "c3", "name": "Website" }],
+          "containers_affected": [],
+          "messages": [{ "details": "Investigating.", "state": 100, "status": 500, "datetime": "2026-12-02T15:00:00Z" }]
+        }
+      ],
+      "maintenance": { "active": [], "upcoming": [] }
+    }
+  },
+  "salesforce": [
+    {
+      "id": 101,
+      "message": { "rootCause": null },
+      "isCore": true,
+      "affectsAll": false,
+      "status": "Active",
+      "type": "Disruption",
+      "createdAt": "2026-12-02T16:00:00Z",
+      "updatedAt": "2026-12-02T16:30:00Z",
+      "instanceKeys": ["NA211", "NA212"],
+      "serviceKeys": ["coreService"],
+      "IncidentImpacts": [{ "startTime": "2026-12-02T15:45:00Z", "endTime": null, "type": "serviceDisruption", "severity": "major" }],
+      "IncidentEvents": [
+        { "type": "investigatingCauseOfIssue", "message": "We are investigating.", "createdAt": "2026-12-02T16:00:00Z" },
+        { "type": "investigatingCauseOfIssue", "message": "Engineers are working on a fix.", "createdAt": "2026-12-02T16:30:00Z" }
+      ]
+    },
+    {
+      "id": 102,
+      "status": "Resolved",
+      "type": "Degradation",
+      "createdAt": "2026-11-24T15:39:00Z",
+      "updatedAt": "2026-11-24T15:57:00Z",
+      "instanceKeys": ["NA211"],
+      "serviceKeys": ["coreService"],
+      "IncidentImpacts": [{ "startTime": "2026-11-24T15:05:00Z", "endTime": "2026-11-24T15:11:00Z", "type": "performanceDegradation", "severity": "minor" }],
+      "IncidentEvents": [{ "type": "resolved", "message": "Resolved.", "createdAt": "2026-11-24T15:57:00Z" }]
+    },
+    {
+      "id": 103,
+      "status": "Resolved",
+      "type": "Disruption",
+      "createdAt": "2026-11-24T15:39:00Z",
+      "updatedAt": "2026-11-24T15:57:00Z",
+      "instanceKeys": ["IND136"],
+      "serviceKeys": ["coreService"],
+      "IncidentImpacts": [{ "startTime": "2026-11-24T15:05:00Z", "endTime": "2026-11-24T15:11:00Z", "type": "serviceDisruption", "severity": "major" }],
+      "IncidentEvents": []
+    }
+  ]
+}
