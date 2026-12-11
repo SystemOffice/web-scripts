@@ -1,3 +1,5 @@
+- 2026-12-11 — tdx-scripts v0.5.0
+  - feat(tdx-scripts-wip): link ticket titles on public dashboards for signed-in viewers
 - 2026-12-03 — tdx-scripts v0.4.4
   - feat(tdx-scripts-wip): add vendor-status iPaaS flow for non-Statuspage vendor feeds
 - 2026-12-02 — tdx-scripts v0.4.3
