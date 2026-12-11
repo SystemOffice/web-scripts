@@ -22,6 +22,7 @@
 - Do not show attachments box if there are none (pure CSS)
 - Hide elements from non-technicians within article (pure CSS)
 - Convert the search drop-down to radio buttons
+- Link ticket titles on public dashboards for signed-in users who can open the ticket (e.g. contacts). The dashboard's report must include an `ID` column; the `Title` column is linked when present, otherwise the ID itself is linked
 
 `tdNext.js` adds customization to the TDX Work Management interface. It can be included by using a javascript include in a TDNext HTML module.
 - Add "Add to my work" button to tickets and tasks

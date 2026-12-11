@@ -1038,6 +1038,192 @@ function convertSearchScopesToRadios() {
     });
 }
 
+/*
+ * Public dashboards (Portal/Dashboard?pd=...) show report tables whose ticket
+ * titles are plain text. When the visitor is signed in, check each ticket ID in
+ * the table and turn the title into a link to the ticket, but only for tickets
+ * the visitor can open (for example, because they are a contact on it).
+ *
+ * The check loads the ticket's client portal page with the visitor's own
+ * session. A ticket counts as viewable when that request ends in a success
+ * status, not a 403 and not the sign-in page. Viewable results are cached for
+ * the browser session; denied ones are rechecked after a few minutes.
+ */
+function linkDashboardTicketTitles() {
+    if (!/\/Portal\/Dashboard/i.test(document.location.pathname)) return;
+    if (document.querySelector('a[href*="Login.aspx"]')) return;
+
+    var match = document.location.pathname.match(/^(.*?\/portal)(?:\/|$)/i);
+    var portalPath = match ? match[1] : null;
+    if (!portalPath) return;
+
+    var CACHE_KEY = 'tdxDashboardTicketAccess';
+    var DENY_TTL_MS = 5 * 60 * 1000; // recheck denied (403) tickets after 5 minutes
+    var MAX_CONCURRENT = 4;
+
+    var cache = {};
+    try { cache = JSON.parse(sessionStorage.getItem(CACHE_KEY)) || {}; } catch (e) { cache = {}; }
+
+    var pending = {};
+    var queue = [];
+    var active = 0;
+    var observedDocs = new WeakSet();
+
+    function ticketUrl(id) {
+        return portalPath + '/Requests/TicketRequests/TicketDet?TicketID=' + encodeURIComponent(id);
+    }
+
+    function saveCache() {
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+    }
+
+    function getCachedAccess(id) {
+        if (!Object.prototype.hasOwnProperty.call(cache, id)) return undefined;
+        var entry = cache[id];
+        if (entry === true) return true;
+        if (entry && typeof entry === 'object' && entry.value === false) {
+            if (typeof entry.expiresAt === 'number' && Date.now() < entry.expiresAt) {
+                return false;
+            }
+            delete cache[id];
+            saveCache();
+        }
+        return undefined;
+    }
+
+    function setCachedAccess(id, ok) {
+        if (ok) {
+            cache[id] = true;
+        } else {
+            cache[id] = { value: false, expiresAt: Date.now() + DENY_TTL_MS };
+        }
+        saveCache();
+    }
+
+    // TDX answers TicketDet with a 302; fetch follows it, and the final response
+    // is a 403 when the visitor cannot open the ticket. So the status decides.
+    // A lapsed session lands on Login.aspx (or fails on the cross-origin SSO hop,
+    // which rejects and is caught below).
+    function probe(id) {
+        return fetch(ticketUrl(id), { credentials: 'same-origin' })
+            .then(function (res) {
+                // The page itself is not needed; stop downloading it.
+                if (res.body && res.body.cancel) res.body.cancel().catch(function () {});
+                return res.ok && !/Login\.aspx/i.test(res.url);
+            })
+            .catch(function () { return false; });
+    }
+
+    function runQueue() {
+        while (active < MAX_CONCURRENT && queue.length) {
+            // const: each callback must keep its own job (var would share the last one).
+            const job = queue.shift();
+            active++;
+            // probe() never rejects; it resolves false on any failure.
+            probe(job.id).then(function (ok) {
+                active--;
+                setCachedAccess(job.id, ok);
+                delete pending[job.id];   // let the cache (and its deny expiry) answer next time
+                job.resolve(ok);
+                runQueue();
+            });
+        }
+    }
+
+    function canView(id) {
+        var cached = getCachedAccess(id);
+        if (cached !== undefined) return Promise.resolve(cached);
+        if (!pending[id]) {
+            pending[id] = new Promise(function (resolve) {
+                queue.push({ id: id, resolve: resolve });
+                runQueue();
+            });
+        }
+        return pending[id];
+    }
+
+    function headerIndex(headers, pattern) {
+        for (var i = 0; i < headers.length; i++) {
+            if (pattern.test(headers[i].textContent.replace(/\s+/g, ' ').trim())) return i;
+        }
+        return -1;
+    }
+
+    function linkify(cell, id) {
+        if (!cell || cell.querySelector('a')) return;
+        var doc = cell.ownerDocument || document;
+        var a = doc.createElement('a');
+        a.href = ticketUrl(id);
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = 'dashboard-ticket-link';
+        while (cell.firstChild) a.appendChild(cell.firstChild);
+        cell.appendChild(a);
+    }
+
+    function processTable(table) {
+        var headerRow = table.querySelector('thead tr') || table.querySelector('tr');
+        if (!headerRow) return;
+        var headers = headerRow.querySelectorAll('th, td');
+        var idCol = headerIndex(headers, /^(ticket\s*)?id$/i);
+        if (idCol < 0) return;
+        var titleCol = headerIndex(headers, /^(ticket\s*)?title$/i);
+        var linkCol = titleCol > -1 ? titleCol : idCol;
+
+        var rows = table.tBodies.length ? table.tBodies[0].rows : table.rows;
+        Array.prototype.forEach.call(rows, function (row) {
+            if (row === headerRow || row.dataset.ticketLinkChecked) return;
+            var idCell = row.cells[idCol];
+            var id = idCell && idCell.textContent.trim();
+            if (!id || !/^\d+$/.test(id)) return;
+            row.dataset.ticketLinkChecked = 'true';
+            canView(id).then(function (ok) {
+                if (ok) linkify(row.cells[linkCol], id);
+            });
+        });
+    }
+
+    function getAccessibleDocuments() {
+        var docs = [document];
+        document.querySelectorAll('iframe').forEach(function (frame) {
+            // A new iframe is about:blank until it loads; scan again once its real page is in.
+            if (!frame.dataset.ticketLinkLoadHooked) {
+                frame.dataset.ticketLinkLoadHooked = 'true';
+                frame.addEventListener('load', scheduleScan);
+            }
+            try {
+                if (frame.contentDocument && frame.contentDocument.body) {
+                    docs.push(frame.contentDocument);
+                }
+            } catch (e) { /* ignore cross-origin frames */ }
+        });
+        return docs;
+    }
+
+    var timer = null;
+    function scheduleScan() {
+        clearTimeout(timer);
+        timer = setTimeout(scan, 200);
+    }
+
+    function observeDoc(doc) {
+        if (!doc || !doc.body || observedDocs.has(doc)) return;
+        observedDocs.add(doc);
+        new MutationObserver(scheduleScan).observe(doc.body, { childList: true, subtree: true });
+    }
+
+    function scan() {
+        getAccessibleDocuments().forEach(function (doc) {
+            observeDoc(doc);
+            doc.querySelectorAll('table').forEach(processTable);
+        });
+    }
+
+    scan();
+}
+
+linkDashboardTicketTitles();
+
 $(document).ready(function () {
     requireFormElementValues();
     validateFormWithLibrary();
