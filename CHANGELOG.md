@@ -1,3 +1,7 @@
+- 2026-12-14 — tdx-scripts v0.6.0
+  - feat(tdx-scripts-wip): add My Tickets nav link and fix portal path detection
+  - fix(tdx-scripts-wip): detect signed-in visitors from the header sign-in link
+  - docs(tdx-scripts-wip): list My Tickets link in README features
 - 2026-12-11 — tdx-scripts v0.5.0
   - feat(tdx-scripts-wip): link ticket titles on public dashboards for signed-in viewers
 - 2026-12-03 — tdx-scripts v0.4.4
