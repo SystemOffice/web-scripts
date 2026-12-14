@@ -1050,12 +1050,10 @@ function convertSearchScopesToRadios() {
  * the browser session; denied ones are rechecked after a few minutes.
  */
 function linkDashboardTicketTitles() {
-    if (!/\/Portal\/Dashboard/i.test(document.location.pathname)) return;
-    if (document.querySelector('a[href*="Login.aspx"]')) return;
-
-    var match = document.location.pathname.match(/^(.*?\/portal)(?:\/|$)/i);
-    var portalPath = match ? match[1] : null;
+    var portalPath = getPortalBasePath();
     if (!portalPath) return;
+    if (!/^\/Dashboard(?:\/|$)/i.test(document.location.pathname.slice(portalPath.length))) return;
+    if (!isSignedIn()) return;
 
     var CACHE_KEY = 'tdxDashboardTicketAccess';
     var DENY_TTL_MS = 5 * 60 * 1000; // recheck denied (403) tickets after 5 minutes
@@ -1224,7 +1222,52 @@ function linkDashboardTicketTitles() {
 
 linkDashboardTicketTitles();
 
+/**
+ * Returns the base path of the current client portal, such as
+ * /TDClient/1981/Portal or /TDClient/3184/BRCCPortal (or /SBTDClient/... in the
+ * sandbox). The portal ID and folder name vary by portal, so both come from the URL.
+ */
+function getPortalBasePath() {
+    var match = document.location.pathname.match(/^\/(?:SB)?TDClient\/\d+\/[^\/]+/i);
+    return match ? match[0] : null;
+}
+
+/**
+ * Returns true when the visitor is signed in to the client portal. Signed-out
+ * pages show a Sign In link in the header; signed-in pages can still contain a
+ * hidden Login.aspx link elsewhere, so only the header is checked (as tdx.css does).
+ */
+function isSignedIn() {
+    return !document.querySelector('.logo-header-full a[href*="Login.aspx"]');
+}
+
+/**
+ * For signed-in visitors, adds a "My Tickets" link to the client portal's top
+ * navigation, pointing at this portal's Requests/TicketRequests page.
+ */
+function addMyTicketsNavLink() {
+    if (!isSignedIn()) return;
+
+    var basePath = getPortalBasePath();
+    if (!basePath) return;
+
+    var nav = document.querySelector('#td-navbar-collapse ul.nav');
+    if (!nav || nav.querySelector('a[href*="/Requests/TicketRequests"]')) return; // no nav, or already there
+
+    var a = document.createElement('a');
+    a.href = basePath + '/Requests/TicketRequests/';
+    a.textContent = 'My Tickets';
+
+    var li = document.createElement('li');
+    if (/\/Requests\/TicketRequests\/?$/i.test(document.location.pathname)) {
+        li.className = 'active';
+    }
+    li.appendChild(a);
+    nav.appendChild(li);
+}
+
 $(document).ready(function () {
+    addMyTicketsNavLink();
     requireFormElementValues();
     validateFormWithLibrary();
     addElementAttributes();
